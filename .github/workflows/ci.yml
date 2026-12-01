@@ -14,13 +14,13 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q tests
-docker:
-  needs: test
-  runs-on: ubuntu-latest
-  steps:
-    - uses: actions/checkout@v4
-    - run: docker build -t churn-api .
-    - run: docker run -d -p 8000:8000 --name api churn-api
-    - run: sleep 15 && curl --fail --silent http://localhost:8000/health
-    - if: always()
-      run: docker logs api
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t churn-api .
+      - run: docker run -d -p 8000:8000 --name api churn-api
+      - run: sleep 15 && curl --fail --silent http://localhost:8000/health
+      - if: always()
+        run: docker logs api
