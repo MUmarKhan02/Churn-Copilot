@@ -1,6 +1,6 @@
 # Churn Copilot
 
-![CI](https://github.com/MUmarKhan02/YOUR-REPO/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/MUmarKhan02/Churn-Copilot/actions/workflows/ci.yml/badge.svg)
 
 Predict which telecom customers are likely to leave, decide who is worth a retention offer using a dollar cost model, and explain every prediction. Built as the Week 3 project of my AI/ML course.
 
@@ -11,9 +11,10 @@ Predict which telecom customers are likely to leave, decide who is worth a reten
 ## Progress
 
 - [x] Week 3: cost-based churn model, SHAP reasons, fairness audit, model card, model comparison
-- [ ] Week 4: support-ticket text features (starts Day 3)
-- [ ] Week 5: LLM retention assistant (RAG)
-- [ ] Week 6: API, tests, deployment
+- [x] Week 4: support-ticket text features, embeddings, model decision with bootstrap
+- [x] Week 5: LLM retention assistant (RAG, grounded answers, guardrails, agent, evaluation)
+- [x] Week 6 (compressed into Week 5): FastAPI service, model versions, Docker, CI, drift monitoring
+- [ ] Public deployment (checklist only, not done)
 
 <br>
 
@@ -146,6 +147,48 @@ Put the IBM Telco Customer Churn CSV at `data/raw/telco_churn.csv`. To regenerat
 - Cost assumptions are placeholders and should be re-estimated from real campaign results before using net-value numbers for decisions.
 - The senior group is small (1,142 customers), so group-level numbers are less precise.
 
+## Text features (simulated support tickets)
+
+Tickets are SIMULATED from plan details and the churn label (src/churn/tickets.py),
+so the gain below is built in and is not evidence about real customers.
+
+| Model (test set, 1,409 customers) | CV PR-AUC | Test PR-AUC |
+|---|---|---|
+| XGBoost, numbers only | 0.667 | 0.662 |
+| XGBoost, numbers + TF-IDF text | 0.729 | 0.686 |
+| XGBoost, numbers + shuffled text (control) | 0.653 | 0.656 |
+| XGBoost, numbers + ticket count only | 0.723 | 0.704 |
+
+**Findings:** text helps only through who wrote in and how often; ticket count alone
+matches the full TF-IDF model. Net-value differences under about $2,000 are noise
+(the shuffled-text control scored $1,750 above numbers-only). Real tickets must be
+restricted to those written before the prediction date to avoid leakage.
+
+**Decision:** production model stays the numbers-only tuned XGBoost until real, dated
+tickets are available. Ticket text is used by the retention assistant in Week 5.
+
+### Embeddings (Week 4, Day 4)
+
+Word vectors learned from the (simulated) tickets by PPMI + SVD, 16 dimensions,
+fitted on training texts only inside the pipeline.
+
+| Model | CV PR-AUC |
+|---|---|
+| XGBoost, numbers only | 0.667 |
+| + ticket count only | 0.723 |
+| + TF-IDF text | 0.729 |
+| + 16-number embedding | 0.703 |
+| + shuffled embedding (control) | 0.660 |
+
+**Finding:** the embedding carries real signal (the shuffled control does not) but is
+no better than the plain ticket count. A 101-word home-made vocabulary cannot find
+synonyms (e.g. invoice vs bill); that is what pretrained sentence embeddings are for.
+
+**Decision:** production model unchanged. The ticket count is the text-derived feature
+to keep. Sentence embeddings are reserved for ticket retrieval in the Week 5 assistant.
+
+<br>
+
 ## Week 4 summary
 - Vision and language foundations (CNNs, transfer learning, attention, a mini GPT) are in the course repo.
 - Support tickets are SIMULATED (src/churn/tickets.py); text features were tested with TF-IDF and
@@ -154,3 +197,61 @@ Put the IBM Telco Customer Churn CSV at `data/raw/telco_churn.csv`. To regenerat
   (95% interval +0.015 to +0.070, better on 5 of 5 other splits), but the dollar gain is not
   provable (interval -$1,320 to +$3,328). Production stays on the numbers-only model until real,
   dated tickets confirm it.
+
+<br>
+
+## Retention assistant (Week 5)
+
+The LLM layer runs offline by default: without an API key it uses a keyword-rule stub model, so everything is free and repeatable. Prices in the `llm` section of [config.yaml](config.yaml) are examples, not real quotes; check your provider's pricing page.
+
+## Known limitations (Week 5 Day 3 evaluation)
+
+- Evaluated on 24 labelled cases with an offline keyword planner and simulated tickets: 22 of 24
+pass (92%, 95% interval 79% to 100%); one case is worth about 4 points, so this is indicative only.
+- Two rephrased questions are refused because the stub planner only knows fixed keywords; a real
+model must be evaluated with the same cases before any claim.
+- Guardrails (allow-list, one-customer rule, number and citation checks, step limit) turned 180 of 300
+rule-breaking texts from a deliberately faulty writer into 0 delivered; the 180 is set by the
+test's failure schedule.
+- Churn probabilities come from a model fitted on 80% of customers, so most are in-sample.
+- The audit log holds customer IDs and questions: treat it as personal data.
+
+<br>
+
+## Run the service
+
+```
+python w5d4_register.py
+uvicorn src.churn.api:app --port 8000
+```
+
+Open http://127.0.0.1:8000/docs to try it.
+
+| Endpoint | Purpose |
+|---|---|
+| GET /health | is the service up, which model version |
+| GET /version | model details, threshold, held-out metrics, checksum |
+| POST /predict | one customer: probability and flag |
+| POST /predict/batch | up to 100 customers |
+| GET /monitor | drift of live traffic against the training sample |
+
+## Docker
+
+```
+docker build -t churn-api .
+docker run -d -p 8000:8000 --name churn-api churn-api
+```
+
+## Model versions
+
+Each model is a folder under models/registry with meta.json and a checksum.
+A new version is registered but not promoted until chosen on purpose.
+Rollback = promote the previous version.
+
+## Service limitations
+
+- Drift results come from simulated shifts; no real labels were available.
+- PSI thresholds (0.10 / 0.25) are conventions and can miss a real shift.
+- No authentication, rate limiting or encryption is built in.
+- The request log holds model inputs: h treat it as sensitive data.
+- Only load model files you created: joblib files can run code.
