@@ -1,0 +1,13 @@
+{
+  "version": "v2",
+  "created": "2026-11-25T12:15:44",
+  "sha256": "c9a0cd1492731e2637cd65d15df6d0f018b7bcdb1694e98583403cb603b1cd69",
+  "threshold": 0.41,
+  "metrics": {
+    "test_auc": 0.8419
+  },
+  "notes": "Week 3 logistic regression baseline: a stand-in for a retrained model",
+  "python": "3.12.10",
+  "sklearn": "1.9.1",
+  "xgboost": "3.4.1"
+}

@@ -1,0 +1,14 @@
+# Business assumptions for the retention decision (edit here, not in code).
+# These are assumptions, not facts: document them in the README.
+business:
+  offer_cost: 60 # $5/month discount for 12 months, paid for every customer we contact
+  success_rate: 0.40 # share of contacted churners the offer actually saves
+  retained_months: 12 # months of revenue we keep when a customer is saved
+  gross_margin: 0.50 # share of revenue that is profit
+modelling:
+  seed: 42
+  cv_folds: 5
+  test_size: 0.2
+llm:
+  price_input_per_million: 3.0
+  price_output_per_million: 15.0

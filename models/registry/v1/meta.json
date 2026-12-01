@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "created": "2026-11-24T12:01:52",
+  "sha256": "0ba27ea897ea50e6dabb6f404220ef39f1f1372b20ad87c94a6c2fd0018fd350",
+  "threshold": 0.37,
+  "metrics": {
+    "test_auc": 0.85,
+    "flag_rate_test": 0.3229,
+    "n_train": 5634,
+    "n_test": 1409
+  },
+  "notes": "Week 3 tuned XGBoost; threshold from the Week 3 cost curve",
+  "python": "3.12.10",
+  "sklearn": "1.9.1",
+  "xgboost": "3.4.1"
+}
