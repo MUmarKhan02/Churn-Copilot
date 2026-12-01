@@ -1,5 +1,7 @@
 # Churn Copilot
 
+![CI](https://github.com/MUmarKhan02/YOUR-REPO/actions/workflows/ci.yml/badge.svg)
+
 Predict which telecom customers are likely to leave, decide who is worth a retention offer using a dollar cost model, and explain every prediction. Built as the Week 3 project of my AI/ML course.
 
 **Production model:** tuned XGBoost, explained with SHAP, audited for fairness, documented in the [model card](MODEL_CARD.md).
